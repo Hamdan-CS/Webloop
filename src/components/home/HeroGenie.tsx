@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from '@/design-system/animations/gsap.config';
 import { useScrollScene } from '@/design-system/motion/useScrollScene';
-import { useLenis } from '@/design-system/motion/lenisContext';
 import { STICK, stickerSVG } from '@/components/genie/stickers';
 import { heroDecor } from './genieMarkup';
 
@@ -19,7 +18,6 @@ export function HeroGenie({ reduced }: { reduced: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const rotRef = useRef<HTMLSpanElement>(null);
   const bubsRef = useRef<HTMLSpanElement>(null);
-  const lenis = useLenis();
 
   useEffect(() => {
     const rot = rotRef.current, bubs = bubsRef.current;
@@ -62,12 +60,6 @@ export function HeroGenie({ reduced }: { reduced: boolean }) {
     });
   });
 
-  const toHow = (e: React.MouseEvent) => {
-    const t = document.getElementById('how');
-    if (!t) return;
-    e.preventDefault();
-    if (lenis) lenis.scrollTo(t, { duration: 1.6 }); else t.scrollIntoView();
-  };
 
   return (
     <section ref={ref} className="gh-hero" id="top" data-webi-spot="r">
@@ -79,7 +71,7 @@ export function HeroGenie({ reduced }: { reduced: boolean }) {
       <p className="gh-lead gh-hero-fade">Team up on real briefs. Every contribution is reviewed and verified, so your portfolio proves what you actually built.</p>
       <div className="gh-ctas gh-hero-fade">
         <Link className="gh-pill gh-dark" to="/join" data-webi-mood="happy" data-webi-say="Takes a minute. I'll wait right here.">Join WebLoop <span className="gh-arr">→</span></Link>
-        <a className="gh-pill gh-light" href="#how" onClick={toHow} data-webi-mood="think" data-webi-say="Or scroll, and I'll show you around.">See how it works</a>
+        <Link className="gh-pill gh-light" to="/how-it-works" data-webi-mood="think" data-webi-say="Or scroll, and I'll show you around.">See how it works</Link>
       </div>
       <div className="gh-orb-home gh-hero-fade" data-orb="spark" data-orb-scale="1"><span className="gh-chip gh-orb-tag">this is your idea</span></div>
     </section>

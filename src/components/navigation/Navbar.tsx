@@ -22,7 +22,7 @@ type Item = { to: string; label: string; feed?: boolean };
 
 // On the homepage the demo's section anchors; elsewhere the real pages.
 const HOME_SECTIONS: Item[] = [
-  { to: '#how', label: 'How it works' },
+  { to: '/how-it-works', label: 'How it works' }, // its own page, not a scroll to the homepage section
   { to: '#projects', label: 'Features' },
   { to: '#explore', label: 'Projects' },
   { to: '#companies', label: 'Companies' },
@@ -94,6 +94,7 @@ export function Navbar() {
       if (onHome) {
         let on: string | null = null;
         for (const it of HOME_SECTIONS) {
+          if (!it.to.startsWith('#')) continue; // page links (How it works) aren't sections
           const s = document.querySelector(it.to);
           if (!s) continue;
           const r = s.getBoundingClientRect();
