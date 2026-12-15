@@ -1,5 +1,7 @@
 # WebLoop
 
+> 🌐 **See the live website: [webloop-vert.vercel.app](https://webloop-vert.vercel.app/)**
+
 A student project collaboration & talent marketplace: students ship real
 software, find teammates, build verified portfolios, and get discovered by
 companies/universities based on reviewed contributions rather than resumes.
