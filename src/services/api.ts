@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { ORG_APPROVAL_ENABLED } from '@/config/features';
 import type {
   Application,
   Invitation,
@@ -391,6 +392,7 @@ const PROJECT_RULES: Record<string, string> = {
   INDEPENDENT_PROJECT_TYPE: 'Choose Independent, Research or Open-source as the project type.',
   NOT_TEAM_MEMBER: "You can only use a team you're an active member of.",
   CANNOT_JOIN_PROJECT: "This account can't join that project.",
+  ORG_NOT_VERIFIED: 'WebLoop needs to approve your account before you can publish. Save it as a draft for now, and ask for approval from your dashboard.',
 };
 export function projectRuleMessage(raw: string): string {
   const key = Object.keys(PROJECT_RULES).find((k) => raw.includes(k));
@@ -581,7 +583,7 @@ export async function updateProjectStatus(projectId: string, status: string): Pr
     .from('projects')
     .update({ status, updated_at: new Date().toISOString() })
     .eq('id', projectId);
-  if (error) throw error;
+  if (error) throw new Error(projectRuleMessage(error.message));
 }
 
 export async function updateProject(
@@ -625,7 +627,7 @@ export async function updateProject(
       team:teams!projects_team_id_fkey(${TEAM_EMBED})
     `)
     .single();
-  if (error) throw error;
+  if (error) throw new Error(projectRuleMessage(error.message));
   return data as unknown as Project;
 }
 
@@ -1604,4 +1606,54 @@ export async function markGroupRead(conversationId: string): Promise<void> {
 export async function setGroupMuted(conversationId: string, muted: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_conversation_muted', { p_conversation_id: conversationId, p_muted: muted });
   if (error) throw error;
+}
+
+// ============================================================
+// Company / University approval + Google role choice (migration 032)
+// ============================================================
+
+const ORG_ERRORS: Record<string, string> = {
+  ONLY_ORGS: 'Only company and university accounts can ask for this.',
+  ALREADY_VERIFIED: 'Your account is already approved.',
+  EMAIL_NOT_CONFIRMED: 'Confirm your email address first (check your inbox), then ask again.',
+  INVALID_WEBSITE: 'Enter your website as a full address, like https://example.com.',
+  NOTE_TOO_SHORT: 'Write a short note about your organisation (at least 10 characters).',
+  ROLE_ALREADY_CHOSEN: 'Your account type is already set.',
+  INVALID_ROLE: 'Choose one of the account types.',
+  NAME_TOO_LONG: 'That name is too long (80 characters at most).',
+  NOT_ADMIN: 'Admins only.',
+  NOT_ORG: 'That account is not a company or university.',
+};
+function orgError(error: { message: string }): Error {
+  const key = Object.keys(ORG_ERRORS).find((k) => error.message.includes(k));
+  return new Error(key ? ORG_ERRORS[key] : error.message);
+}
+
+/** Company/university that WebLoop hasn't approved yet (demo accounts are always approved). */
+export const isPendingOrg = (p?: Pick<Profile, 'creator_type' | 'verified' | 'is_demo'> | null): boolean =>
+  ORG_APPROVAL_ENABLED && !!p && (p.creator_type === 'company' || p.creator_type === 'university') && !p.verified && !p.is_demo;
+
+export async function requestOrgVerification(website: string, note: string): Promise<void> {
+  const { error } = await supabase.rpc('request_org_verification', { p_website: website.trim(), p_note: note });
+  if (error) throw orgError(error);
+}
+
+export async function chooseInitialRole(role: string, displayName?: string): Promise<Profile> {
+  const { data, error } = await supabase.rpc('choose_initial_role', { p_role: role, p_display_name: displayName ?? null });
+  if (error) throw orgError(error);
+  return data as unknown as Profile;
+}
+
+export interface OrgRequest {
+  profile_id: string; display_name: string; handle: string; avatar_url: string | null;
+  creator_type: 'company' | 'university'; email: string; website: string | null; note: string | null; requested_at: string;
+}
+export async function adminListOrgRequests(): Promise<OrgRequest[]> {
+  const { data, error } = await supabase.rpc('admin_list_org_requests');
+  if (error) throw orgError(error);
+  return (data ?? []) as OrgRequest[];
+}
+export async function adminVerifyOrg(profileId: string, approve: boolean): Promise<void> {
+  const { error } = await supabase.rpc('admin_verify_org', { p_profile_id: profileId, p_approve: approve });
+  if (error) throw orgError(error);
 }

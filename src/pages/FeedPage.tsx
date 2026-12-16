@@ -10,7 +10,6 @@ import type { Project } from '@/types';
 import type { FeedPostType } from '@/features/feed/types';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAuthPrompt } from '@/components/auth/AuthPrompt';
 import { Button } from '@/components/shared/ui/Button';
 import { PostCard } from '@/features/feed/components/PostCard';
 import { FeedSidebar } from '@/features/feed/components/FeedSidebar';
@@ -18,7 +17,8 @@ import { FeedMobileBar } from '@/features/feed/components/FeedMobileBar';
 import { SkeletonFeed } from '@/features/feed/components/SkeletonCard';
 import { InterestPicker } from '@/features/feed/components/InterestPicker';
 import { PostComposer } from '@/features/feed/components/PostComposer';
-import { GuestFadeWrapper, GuestJoinGate } from '@/features/feed/components/GuestJoinGate';
+import { GuestBanner, GuestJoinGate } from '@/features/feed/components/GuestJoinGate';
+import { GuestSidebar } from '@/features/feed/components/GuestSidebar';
 import { checkIsAdmin, fetchFeed, fetchGuestFeed, fetchPost, fetchUserInterests } from '@/features/feed/services/feedApi';
 import { DEFAULT_FEED_FILTERS, type Post } from '@/features/feed/types';
 import type { FeedTag } from '@/features/feed/constants';
@@ -33,7 +33,6 @@ const FEED_TYPES: { value: FeedPostType; label: string }[] = [
 
 export function FeedPage() {
   const { user, profile, loading: authLoading } = useAuth();
-  const { prompt } = useAuthPrompt();
   const ws = useWorkspaceMaybe();
   const isGuest = !authLoading && !user;
 
@@ -55,12 +54,10 @@ export function FeedPage() {
   const [interests, setInterests] = useState<FeedTag[] | null>(null);
   const [showInterestPicker, setShowInterestPicker] = useState(false);
 
+  // guests can read the feed; any action (like, save, comment, try, post) goes to sign-up
   const requireAuth = useCallback(() => {
-    prompt({
-      title: 'Join to do more',
-      reason: 'Create a free account to like, comment, save, post, and try what others share.',
-    });
-  }, [prompt]);
+    navigate('/join');
+  }, [navigate]);
 
   const load = useCallback(async () => {
     if (isGuest) {
@@ -125,7 +122,9 @@ export function FeedPage() {
     setShowInterestPicker(false);
   }
 
-  const visiblePosts = isGuest ? (posts ?? []).slice(0, 2) : posts ?? [];
+  // guests filter the posts they can see by topic, client-side (the sidebar's topic chips)
+  const [guestTag, setGuestTag] = useState<string | null>(null);
+  const visiblePosts = isGuest && guestTag ? (posts ?? []).filter((p) => p.tags?.includes(guestTag as FeedTag)) : posts ?? [];
 
   const modals = (
     <>
@@ -159,7 +158,7 @@ export function FeedPage() {
     <p className="py-16 text-center text-sm text-slate-500">No posts match these filters yet.</p>
   ) : (
     <div className="mt-4 flex flex-col gap-4">
-      {visiblePosts.map((post, i) => {
+      {visiblePosts.map((post) => {
         const card = (
           <PostCard
             key={post.id}
@@ -172,10 +171,10 @@ export function FeedPage() {
             onRequireAuth={requireAuth}
             onChange={updatePostInList}
             focusComment={focusReply && post.id === focusPostId}
-            onTagClick={(tag) => setFilters((f) => ({ ...f, tags: f.tags.includes(tag as FeedTag) ? f.tags : [...f.tags, tag as FeedTag] }))}
+            onTagClick={(tag) => (isGuest ? setGuestTag(tag) : setFilters((f) => ({ ...f, tags: f.tags.includes(tag as FeedTag) ? f.tags : [...f.tags, tag as FeedTag] })))}
           />
         );
-        return isGuest && i === visiblePosts.length - 1 ? <GuestFadeWrapper key={post.id}>{card}</GuestFadeWrapper> : card;
+        return card;
       })}
     </div>
   );
@@ -242,8 +241,8 @@ export function FeedPage() {
 
   return (
     <div className="container-page py-6">
-      {/* guests get no sidebar, so no sidebar column either: the posts sit in one centred column */}
-      <div className={cn(isGuest ? 'mx-auto max-w-[600px]' : 'lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7')}>
+      {/* guests: the posts, with a join / topics / trending column on the right on desktop */}
+      <div className={cn(isGuest ? 'mx-auto max-w-[600px] lg:grid lg:max-w-[980px] lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-7' : 'lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7')}>
         {!isGuest && (
           <aside className="hidden lg:block">
             <div className="sticky top-24">
@@ -265,6 +264,14 @@ export function FeedPage() {
             </Button>
           </div>
 
+          {isGuest && <GuestBanner />}
+          {isGuest && guestTag && (
+            <p className="mb-2 text-sm text-slate-500">
+              Showing posts tagged <b className="text-slate-700">#{guestTag}</b> ·{' '}
+              <button type="button" className="font-medium text-accent-500 hover:underline" onClick={() => setGuestTag(null)}>Show all</button>
+            </p>
+          )}
+
           {!isGuest && <FeedMobileBar filters={filters} onChange={setFilters} onEditTopics={() => setShowInterestPicker(true)} />}
 
           {posts === null ? (
@@ -273,7 +280,7 @@ export function FeedPage() {
             <p className="py-16 text-center text-sm text-slate-500">No posts match these filters yet.</p>
           ) : (
             <div className="mt-4 flex flex-col gap-4">
-              {visiblePosts.map((post, i) => {
+              {visiblePosts.map((post) => {
                 const card = (
                   <PostCard
                     key={post.id}
@@ -286,16 +293,18 @@ export function FeedPage() {
                     onRequireAuth={requireAuth}
                     onChange={updatePostInList}
                     focusComment={focusReply && post.id === focusPostId}
-                    onTagClick={(tag) => setFilters((f) => ({ ...f, tags: f.tags.includes(tag as FeedTag) ? f.tags : [...f.tags, tag as FeedTag] }))}
+                    onTagClick={(tag) => (isGuest ? setGuestTag(tag) : setFilters((f) => ({ ...f, tags: f.tags.includes(tag as FeedTag) ? f.tags : [...f.tags, tag as FeedTag] })))}
                   />
                 );
-                return isGuest && i === visiblePosts.length - 1 ? <GuestFadeWrapper key={post.id}>{card}</GuestFadeWrapper> : card;
+                return card;
               })}
             </div>
           )}
 
           {isGuest && posts !== null && posts.length > 0 && <GuestJoinGate />}
         </div>
+
+        {isGuest && <GuestSidebar posts={posts} activeTag={guestTag} onTag={setGuestTag} />}
       </div>
 
       {modals}

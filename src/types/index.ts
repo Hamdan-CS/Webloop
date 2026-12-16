@@ -27,6 +27,12 @@ export interface Profile {
   independent_verified_at?: string | null;
   independent_verification_requested_at?: string | null;
   independent_verification_note?: string | null;
+  /** Migration 032: false only for a new Google account that hasn't picked its role yet. */
+  role_chosen?: boolean;
+  /** Migration 032: company/university approval request (approval itself = `verified`). */
+  org_website?: string | null;
+  org_verification_requested_at?: string | null;
+  org_verification_note?: string | null;
   experience_level: string | null;
   availability: string | null;
   interests: string[] | null;
@@ -289,6 +295,8 @@ export type NotificationType =
   | 'skill_endorsed'
   | 'independent_verified'
   | 'independent_declined'
+  | 'org_verified'
+  | 'org_declined'
   | 'post_comment'
   | 'post_like'
   | 'post_removed'

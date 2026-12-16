@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { OrgApprovalCard } from '@/components/auth/OrgApprovalCard';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -73,6 +74,7 @@ export function UniversityDashboard() {
         </>}
       />
 
+      <OrgApprovalCard />
       <div className="w-grid2">
         <div className="w-col">
           <ToReviewBox />

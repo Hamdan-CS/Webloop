@@ -9,6 +9,7 @@ import { BadgeSync } from '@/components/app/BadgeSync';
 import { MessagesProvider } from '@/components/messaging/MessagesProvider';
 import { SiteFrame } from '@/components/layout/SiteFrame';
 import { RoleRoute } from '@/components/auth/RoleRoute';
+import { getDashboardPath } from '@/utils/roles';
 import { GuestOnlyRoute } from '@/components/auth/GuestOnlyRoute';
 import { HomeRoute } from '@/components/auth/HomeRoute';
 import { GlobalTip } from '@/components/shared/ui/GlobalTip';
@@ -38,6 +39,7 @@ const MyProjectsPage = lazy(() => import('@/pages/MyProjectsPage').then((m) => (
 const EditProfilePage = lazy(() => import('@/pages/EditProfilePage').then((m) => ({ default: m.EditProfilePage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const ChooseRolePage = lazy(() => import('@/pages/ChooseRolePage').then((m) => ({ default: m.ChooseRolePage })));
 const BuildProfilePage = lazy(() => import('@/pages/BuildProfilePage').then((m) => ({ default: m.BuildProfilePage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const StudentDashboard = lazy(() => import('@/pages/dashboards/StudentDashboard').then((m) => ({ default: m.StudentDashboard })));
@@ -109,7 +111,8 @@ function NewStudentOnboardingRedirect() {
     if (loading || !user || !profile) return;
     if (authEvent !== 'SIGNED_IN') return;
     if (profile.creator_type !== 'student') return;
-    if (location.pathname === '/build-profile') return;
+    if (profile.role_chosen === false) return; // RoleChoiceRedirect goes first
+    if (location.pathname === '/build-profile' || location.pathname === '/choose-role') return;
 
     const seenKey = `wl_build_profile_seen_${user.id}`;
     if (sessionStorage.getItem(seenKey)) return;
@@ -141,6 +144,29 @@ function ScrollToTop() {
   return null;
 }
 
+/** /dashboard → the signed-in user's own dashboard (used by notification links). */
+function DashboardRedirect() {
+  const { user, profile, loading } = useAuth();
+  if (loading) return <RouteLoading />;
+  if (!user || !profile) return <Navigate to="/signin" state={{ from: '/dashboard' }} replace />;
+  return <Navigate to={getDashboardPath(profile.creator_type)} replace />;
+}
+
+/** A new Google account must pick its account type before anything else (migration 032). */
+function RoleChoiceRedirect() {
+  const { profile, loading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (loading || profile?.role_chosen !== false) return;
+    if (location.pathname === '/choose-role') return;
+    navigate('/choose-role', { replace: true });
+  }, [loading, profile?.role_chosen, location.pathname, navigate]);
+
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -149,6 +175,7 @@ function App() {
           <AuthPromptProvider>
           <MessagesProvider>
           <ScrollToTop />
+          <RoleChoiceRedirect />
           <NewStudentOnboardingRedirect />
           <SiteFrame>
               <AuthErrorBanner />
@@ -176,7 +203,9 @@ function App() {
                   <Route path="/messages" element={<MessagesPage />} />
                   <Route path="/messages/:conversationId" element={<MessagesPage />} />
                   <Route path="/settings/profile" element={<SettingsRoute />} />
+                  <Route path="/choose-role" element={<ChooseRolePage />} />
                   <Route path="/build-profile" element={<BuildProfilePage />} />
+                  <Route path="/dashboard" element={<DashboardRedirect />} />
                   <Route path="/dashboard/student" element={<RoleRoute allowed={['student']}><StudentDashboard /></RoleRoute>} />
                   <Route path="/dashboard/company" element={<RoleRoute allowed={['company']}><CompanyDashboard /></RoleRoute>} />
                   <Route path="/dashboard/university" element={<RoleRoute allowed={['university']}><UniversityDashboard /></RoleRoute>} />

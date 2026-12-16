@@ -1,9 +1,8 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
   Building2,
-  GraduationCap,
   ArrowRight,
   CheckCircle2,
   Loader2,
@@ -14,56 +13,26 @@ import {
   Eye,
   EyeOff,
   Laptop,
-  Lightbulb,
+  ShieldCheck,
+  MailCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/shared/ui/Button';
 import { GoogleIcon } from '@/components/shared/ui/GoogleIcon';
-import { cn } from '@/utils/cn';
+import { LoopLoader } from '@/components/shared/ui/LoopLoader';
 import { getDashboardPath } from '@/utils/roles';
+import { passwordStrength } from '@/utils/authRedirect';
 import { AuthLayout } from '@/components/layout/AuthLayout';
+import { PENDING_ROLE_KEY, RolePicker, isRole, roleCard, useRedirectIfSignedIn, type Role } from '@/components/auth/roles';
 
-type Role = 'student' | 'company' | 'university' | 'independent';
-
-const roleCards: { role: Role; tint: string; icon: React.ReactNode; title: string; desc: string; benefits: string[] }[] = [
-  {
-    role: 'student',
-    tint: 'r-s',
-    icon: <Users />,
-    title: 'Student',
-    desc: 'Build real projects, find teammates, and create a portfolio backed by verified contributions.',
-    benefits: ['Publish your own project ideas', 'Apply to company and student projects', 'Collect verified contributions', 'Get discovered by companies hiring'],
-  },
-  {
-    role: 'company',
-    tint: 'r-c',
-    icon: <Building2 />,
-    title: 'Company',
-    desc: 'Publish scoped projects, recruit student contributors, and hire from demonstrated work.',
-    benefits: ['Publish paid or educational projects', 'Review applications and portfolios', 'Assign tasks and verify contributions', 'Hire from proven contributors'],
-  },
-  {
-    role: 'university',
-    tint: 'r-u',
-    icon: <GraduationCap />,
-    title: 'University',
-    desc: 'Run capstone programs, form student teams, and connect coursework with real industry projects.',
-    benefits: ['Run mentored capstone programs', 'Form and track student teams', 'Connect with sponsoring companies', 'Showcase educational outcomes'],
-  },
-  {
-    role: 'independent',
-    tint: 'r-i',
-    icon: <Lightbulb />,
-    title: 'Independent',
-    desc: 'Share projects and research, guide students, and recommend talent.',
-    benefits: ['Publish independent and research projects', 'Let students join, assign tasks and review work', 'Recommend students to companies', 'Endorse skills and get a Verified Independent badge'],
-  },
-];
+const MIN_PASSWORD = 8;
 
 export function JoinPage() {
-  const { signUp, signInWithGoogle } = useAuth();
+  const { signUp, signInWithGoogle, resendConfirmation } = useAuth();
   const navigate = useNavigate();
-  const [selected, setSelected] = useState<Role>('student');
+  const [params] = useSearchParams();
+  const roleParam = params.get('role');
+  const [selected, setSelected] = useState<Role>(isRole(roleParam) ? roleParam : 'student');
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
@@ -71,17 +40,41 @@ export function JoinPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const formRef = useRef<HTMLDivElement>(null);
 
-  const active = roleCards.find((r) => r.role === selected)!;
+  const { checking } = useRedirectIfSignedIn(null, loading);
+  const active = roleCard(selected);
+  const strength = passwordStrength(password);
+
+  const pickRole = (r: Role) => {
+    setSelected(r);
+    // On phones the form sits far below the four cards: bring it into view.
+    if (window.matchMedia('(max-width: 1000px)').matches) {
+      requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (displayName.trim().length < 2) {
+      setError(`Enter ${active.nameLabel.toLowerCase()}.`);
+      return;
+    }
+    if (password.length < MIN_PASSWORD) {
+      setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
+      return;
+    }
     setLoading(true);
-    const { error: err, profile } = await signUp(email, password, displayName, selected);
-    setLoading(false);
+    const { error: err, profile, needsConfirmation } = await signUp(email.trim(), password, displayName, selected);
     if (err) {
+      setLoading(false);
       setError(err);
+    } else if (needsConfirmation) {
+      setLoading(false);
+      setSentTo(email.trim());
     } else if (profile) {
       if (profile.creator_type === 'student') {
         sessionStorage.setItem(`wl_build_profile_seen_${profile.user_id}`, '1');
@@ -90,19 +83,76 @@ export function JoinPage() {
         navigate(getDashboardPath(profile.creator_type), { replace: true });
       }
     } else {
-      navigate('/');
+      setLoading(false);
+      setError('Something went wrong creating your account. Try again.');
     }
   };
 
   const handleGoogle = async () => {
     setError(null);
     setGoogleLoading(true);
+    sessionStorage.setItem(PENDING_ROLE_KEY, selected);
     const { error: err } = await signInWithGoogle();
     if (err) {
       setError(err);
       setGoogleLoading(false);
     }
   };
+
+  const handleResend = async () => {
+    if (!sentTo) return;
+    setResendState('sending');
+    const { error: err } = await resendConfirmation(sentTo);
+    if (err) {
+      setError(err);
+      setResendState('idle');
+    } else {
+      setResendState('sent');
+    }
+  };
+
+  if (checking && !sentTo) {
+    return (
+      <AuthLayout>
+        <div className="flex h-[40vh] items-center justify-center" aria-busy="true" aria-label="Checking your session">
+          <LoopLoader size={28} />
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (sentTo) {
+    return (
+      <AuthLayout>
+        <div className="card-g auth-fm auth-sent" role="status">
+          <span className="sent-ic"><MailCheck /></span>
+          <h3>Check your inbox</h3>
+          <p className="text-sm" style={{ color: 'var(--text-2)' }}>
+            We sent a confirmation link to <b style={{ color: 'var(--ink)' }}>{sentTo}</b>. Open it to finish creating your {active.title.toLowerCase()} account, then sign in.
+          </p>
+          {active.needsApproval && (
+            <p className="fine">After you sign in, ask WebLoop to approve your {active.title.toLowerCase()} account from your dashboard.</p>
+          )}
+          {error && (
+            <div role="alert" className="flex w-full items-start gap-2 rounded-lg border border-signal-rose/30 bg-signal-rose/10 px-3 py-2.5 text-left text-sm text-signal-rose">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          <Button type="button" variant="secondary" className="w-full" onClick={handleResend} disabled={resendState !== 'idle'}>
+            {resendState === 'sending' ? <Loader2 size={16} className="animate-spin" /> : resendState === 'sent' ? 'Email sent again' : 'Resend the email'}
+          </Button>
+          <p className="fine">
+            Wrong address?{' '}
+            <button type="button" className="link-accent" onClick={() => { setSentTo(null); setResendState('idle'); setError(null); }}>
+              Use a different email
+            </button>
+            {' '}· <Link to="/signin" className="link-accent">Sign in</Link>
+          </p>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout wide>
@@ -114,24 +164,7 @@ export function JoinPage() {
       </div>
 
       <div className="auth2 mt-8">
-        {/* Role selection */}
-        <div className="roles" role="radiogroup" aria-label="Choose your role">
-          {roleCards.map((r) => (
-            <button
-              key={r.role}
-              type="button"
-              role="radio"
-              aria-checked={selected === r.role}
-              onClick={() => setSelected(r.role)}
-              className={cn('role-card', r.tint, selected === r.role && 'on')}
-            >
-              <span className="ri">{r.icon}</span>
-              <b>{r.title}</b>
-              <span className="role-desc">{r.desc}</span>
-              <span className="rad" aria-hidden="true" />
-            </button>
-          ))}
-        </div>
+        <RolePicker value={selected} onChange={pickRole} />
 
         {/* Benefits + mockup / form */}
         <div className="auth-cols">
@@ -182,36 +215,55 @@ export function JoinPage() {
             </div>
           </div>
 
-          <div className="card-g auth-fm">
-            <h3>Create your account</h3>
+          <div className="card-g auth-fm" ref={formRef} style={{ scrollMarginTop: 96 }}>
+            <h3>Create your {active.title.toLowerCase()} account</h3>
             <p className="text-xs" style={{ color: 'var(--text-2)', marginTop: '-8px' }}>
               It's free. Your profile is created automatically when you sign up.
             </p>
 
+            {active.needsApproval && (
+              <div className="auth-note">
+                <ShieldCheck />
+                <span>
+                  To keep students safe, WebLoop checks every {active.title.toLowerCase()} account. You can set up your profile and drafts right away, and publish once we approve you (usually within 2 working days).
+                </span>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="auth-fm" style={{ gap: 14 }}>
               <div className="auth-fld">
-                <label htmlFor="join-name">{selected === 'student' ? 'Display name' : `${active.title} name`}</label>
+                <label htmlFor="join-name">{active.nameLabel}</label>
                 <div className="inp">
-                  <User />
+                  {active.isOrg ? <Building2 /> : <User />}
                   <input
                     id="join-name"
+                    name={active.isOrg ? 'organization' : 'name'}
+                    autoComplete={active.isOrg ? 'organization' : 'name'}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={selected === 'student' ? 'Your name' : `Your ${selected} name`}
+                    placeholder={active.namePlaceholder}
+                    maxLength={80}
                     required
+                    aria-describedby={active.nameHint ? 'join-name-hint' : undefined}
                   />
                 </div>
+                {active.nameHint && <p id="join-name-hint" className="hint">{active.nameHint}</p>}
               </div>
               <div className="auth-fld">
-                <label htmlFor="join-email">Email</label>
+                <label htmlFor="join-email">{active.isOrg ? 'Work email' : 'Email'}</label>
                 <div className="inp">
                   <Mail />
                   <input
                     id="join-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder={active.isOrg ? 'you@your-organisation.com' : 'you@example.com'}
                     required
                   />
                 </div>
@@ -222,11 +274,15 @@ export function JoinPage() {
                   <Lock />
                   <input
                     id="join-password"
+                    name="new-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={MIN_PASSWORD}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder={`At least ${MIN_PASSWORD} characters`}
                     required
+                    aria-describedby="join-password-strength"
                   />
                   <button
                     type="button"
@@ -238,42 +294,48 @@ export function JoinPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {password && (
+                  <>
+                    <div className="pw-meter" data-score={strength.score} aria-hidden="true"><i /><i /><i /></div>
+                    <p id="join-password-strength" className="hint" aria-live="polite">{strength.label}</p>
+                  </>
+                )}
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 rounded-lg border border-signal-rose/30 bg-signal-rose/10 px-3 py-2.5 text-sm text-signal-rose">
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-signal-rose/30 bg-signal-rose/10 px-3 py-2.5 text-sm text-signal-rose">
                   <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
+                  <span>
+                    {error}
+                    {error.includes('already exists') && <> <Link to="/signin" className="link-accent">Sign in</Link></>}
+                  </span>
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? <Loader2 size={16} className="animate-spin" /> : 'Create account'}
+              <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
+                {loading ? <><Loader2 size={16} className="animate-spin" /> Creating your account…</> : 'Create account'}
               </Button>
 
-              {/* Google sign-up can only create student accounts, so it's offered only for that role. */}
-              {selected === 'student' ? (
-                <>
-                  <div className="or">or</div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="w-full"
-                    onClick={handleGoogle}
-                    disabled={googleLoading}
-                  >
-                    {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <GoogleIcon />}
-                    Continue with Google
-                  </Button>
-                </>
-              ) : (
-                <p className="fine">
-                  {active.title} accounts are created with email and password.
+              <div className="or">or</div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={handleGoogle}
+                disabled={googleLoading}
+                aria-busy={googleLoading}
+              >
+                {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <GoogleIcon />}
+                Continue with Google
+              </Button>
+              {selected !== 'student' && (
+                <p className="fine" style={{ marginTop: -6 }}>
+                  With Google you’ll confirm the {active.title.toLowerCase()} account type{active.isOrg ? ' and its name' : ''} on the next screen.
                 </p>
               )}
 
               <p className="fine">
-                Already have an account? <Link to="/signin" className="link-accent">Sign in</Link>
+                Already have an account? <Link to={selected === 'student' ? '/signin' : `/signin?role=${selected}`} className="link-accent">Sign in</Link>
               </p>
             </form>
           </div>

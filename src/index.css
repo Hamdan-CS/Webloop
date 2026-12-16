@@ -868,6 +868,23 @@ html.light .home-redesign .hr-btn.primary { background: #0a6c8f; color: #fff; }
 .role-card.on { background: var(--rbg); border-color: transparent; box-shadow: 0 0 0 2px var(--rc); }
 .role-card .ri { background: rgba(255, 255, 255, .7); }
 .auth-get { background: var(--g-aqua); }
+
+/* ---- Auth fixes (login audit 2026-12) ---- */
+/* the mockup's tiny logo overflowed the 46px sidebar and showed only "p" */
+.mock .wdm { display: block; max-width: 100%; font-size: 7px; font-weight: 700; letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1; margin-bottom: 2px; }
+.auth-fld .hint { margin-top: 7px; font-size: 12.5px; line-height: 1.45; color: var(--graphite); }
+.pw-meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+.pw-meter i { height: 4px; border-radius: 99px; background: var(--line-hex); transition: background var(--dur-2); }
+.pw-meter[data-score="1"] i:nth-child(-n+1) { background: #f59e0b; }
+.pw-meter[data-score="2"] i:nth-child(-n+2) { background: var(--iris); }
+.pw-meter[data-score="3"] i { background: var(--ok-hex); }
+.auth-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--sky, #eef5ff); color: var(--ink); font-size: 13.5px; line-height: 1.5; }
+.auth-note svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--iris); }
+.role-card:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.auth-sent { text-align: center; align-items: center; }
+.auth-sent .sent-ic { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--g-aqua); color: var(--iris); }
+.auth-sent .sent-ic svg { width: 26px; height: 26px; }
+
 .auth-chk li { color: var(--ink); }
 .auth-chk svg { color: var(--iris); }
 .auth-chip { border-radius: 999px; font-weight: 500; border: 0; }
@@ -2379,3 +2396,11 @@ button.feed-dot { padding: 0; border: 0; cursor: pointer; }
   letter-spacing: -0.035em;
 }
 :where(h3):is(.font-bold, .font-extrabold, .font-black) { font-weight: 500; letter-spacing: -0.02em; }
+
+/* guest feed: sidebar panels and the guest bar use the feed's own card colours */
+.wl-gside { background: var(--feed-card); border: 1px solid var(--feed-line); color: var(--feed-ink); }
+
+/* feed pictures are square slides: keep them square, but never taller than
+   ~55% of the screen, so a whole post (header, picture, actions) fits on
+   laptops; on phones the width is the limit, so they stay full width */
+.fp-pic-box { aspect-ratio: 1 / 1; width: min(100%, 55vh); width: min(100%, 55dvh); }

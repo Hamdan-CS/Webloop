@@ -27,8 +27,9 @@ export function Footer() {
           <div>
             <h4>Join</h4>
             <Link to="/join">As a student</Link>
-            <Link to="/join">As a company</Link>
-            <Link to="/join">As a university</Link>
+            <Link to="/join?role=company">As a company</Link>
+            <Link to="/join?role=university">As a university</Link>
+            <Link to="/join?role=independent">As an independent</Link>
           </div>
           <div>
             <h4>WebLoop</h4>

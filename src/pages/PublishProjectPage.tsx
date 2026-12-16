@@ -8,7 +8,7 @@ import {
   GraduationCap, Building2, Landmark, GitFork, Lightbulb, FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { createProject, inviteUserToProject, createTeam, fetchMyTeams, inviteToTeam } from '@/services/api';
+import { createProject, inviteUserToProject, createTeam, fetchMyTeams, inviteToTeam, isPendingOrg } from '@/services/api';
 import { StudentPicker } from '@/components/teams/StudentPicker';
 import { Button } from '@/components/shared/ui/Button';
 import { ProjectCard } from '@/components/projects/ProjectCard';
@@ -89,6 +89,12 @@ export function PublishProjectPage() {
     cover_image_url: '', demo_url: '', repo_url: '',
     duration_weeks: '', time_commitment_hours: '', location: '',
   });
+
+  // Company/university not yet approved by WebLoop: drafts only (migration 032)
+  const pendingOrg = isPendingOrg(profile);
+  useEffect(() => {
+    if (pendingOrg) setForm((f) => (f.status === 'draft' ? f : { ...f, status: 'draft' }));
+  }, [pendingOrg]);
 
   const personal = form.project_type === 'student' && form.scope === 'personal';
   const isTeamProject = profile?.creator_type === 'student' && form.project_type === 'student' && form.scope === 'team';
@@ -416,7 +422,7 @@ export function PublishProjectPage() {
                 <div className="pub-lbl">Compensation</div>
                 <Seg value={form.compensation} options={COMPENSATIONS.filter((c) => allowedComps.includes(c.value as Compensation))} onChange={(v) => set('compensation', v)} />
                 <div className="pub-lbl">Visibility</div>
-                <Seg value={form.status} options={STATUSES} onChange={(v) => set('status', v)} />
+                <Seg value={form.status} options={pendingOrg ? STATUSES.filter((o) => o.value === 'draft') : STATUSES} onChange={(v) => set('status', v)} />
                 <div className="pub-toggles">
                   <Toggle label="Beginner-friendly" sub="Show a badge for newcomers" on={form.is_beginner_friendly} onChange={(v) => set('is_beginner_friendly', v)} />
                   <Toggle label="Remote" sub="Contributors can join from anywhere" on={form.is_remote} onChange={(v) => set('is_remote', v)} />
@@ -480,7 +486,11 @@ export function PublishProjectPage() {
                     </li>
                   ))}
                 </ul>
-                {form.status === 'draft' && <div className="pub-note">This will be saved as a draft — only you can see it until you change its visibility.</div>}
+                {pendingOrg ? (
+                  <div className="pub-note">
+                    WebLoop hasn’t approved your {profile?.creator_type} account yet, so this will be saved as a draft. You can publish it once you’re approved. <Link to={profile?.creator_type === 'university' ? '/dashboard/university' : '/dashboard/company'} className="link-accent">Ask for approval</Link>
+                  </div>
+                ) : form.status === 'draft' && <div className="pub-note">This will be saved as a draft — only you can see it until you change its visibility.</div>}
                 {publishedProject && inviteResults.length > 0 && (
                   <div className="pub-note">
                     <p>Your project was published. Here's how the invites went:</p>
