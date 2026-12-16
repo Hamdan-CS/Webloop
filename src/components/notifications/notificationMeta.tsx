@@ -17,6 +17,8 @@ export const NOTIFICATION_ICONS: Record<NotificationType, ReactNode> = {
   skill_endorsed: <Award size={15} />,
   independent_verified: <BadgeCheck size={15} />,
   independent_declined: <AlertCircle size={15} />,
+  org_verified: <BadgeCheck size={15} />,
+  org_declined: <AlertCircle size={15} />,
   post_comment: <MessageSquare size={15} />,
   post_like: <Heart size={15} />,
   post_removed: <ShieldAlert size={15} />,
@@ -50,6 +52,10 @@ export function describe(n: Notification): string {
       return 'WebLoop approved you: you are now a Verified Independent';
     case 'independent_declined':
       return 'Your Verified Independent request was declined. You can update your links and ask again.';
+    case 'org_verified':
+      return 'WebLoop approved your account: you can now publish projects';
+    case 'org_declined':
+      return 'Your approval request was declined. Check your website and note, then ask again from your dashboard.';
     case 'post_comment':
       return `${p.commenter_name ?? 'Someone'} commented on your post${p.post_title ? ` "${p.post_title}"` : ''}`;
     case 'post_like':
@@ -91,6 +97,9 @@ export function destinationFor(n: Notification, myHandle: string | null): string
     case 'independent_verified':
     case 'independent_declined':
       return '/dashboard/independent';
+    case 'org_verified':
+    case 'org_declined':
+      return '/dashboard';
     case 'post_comment':
       return p.post_id ? `/feed?post=${p.post_id}&reply=1` : '/feed';
     case 'post_like':
@@ -113,7 +122,9 @@ export function actionFor(n: Notification): string {
     case 'recommendation': return p_kind_label(n);
     case 'skill_endorsed': return 'View profile';
     case 'independent_verified':
-    case 'independent_declined': return 'Open dashboard';
+    case 'independent_declined':
+    case 'org_verified':
+    case 'org_declined': return 'Open dashboard';
     case 'post_comment': return 'Reply';
     case 'post_like': return 'View post';
     default: return isModeration(n) ? 'View details' : 'Open';

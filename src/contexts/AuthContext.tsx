@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchUnreadMessageCount, fetchPendingReviewCount, fetchPendingInviteCount, fetchUnreadNotificationCount } from '@/services/api';
+import { fetchUnreadMessageCount, fetchPendingReviewCount, fetchPendingInviteCount, fetchUnreadNotificationCount, chooseInitialRole } from '@/services/api';
+import { friendlyAuthError } from '@/utils/authRedirect';
 import type { Profile } from '@/types';
 
 interface AuthContextValue {
@@ -15,9 +16,14 @@ interface AuthContextValue {
   pendingReviews: number;
   pendingInvites: number;
   unreadNotifications: number;
-  signUp: (email: string, password: string, displayName: string, creatorType: string) => Promise<{ error: string | null; profile: Profile | null }>;
+  /** needsConfirmation: the account was created but email confirmation is on, so there is no session yet. */
+  signUp: (email: string, password: string, displayName: string, creatorType: string) => Promise<{ error: string | null; profile: Profile | null; needsConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null; profile: Profile | null }>;
-  signInWithGoogle: () => Promise<{ error: string | null }>;
+  /** next: same-site path to return to after Google sends the user back. */
+  signInWithGoogle: (next?: string | null) => Promise<{ error: string | null }>;
+  resendConfirmation: (email: string) => Promise<{ error: string | null }>;
+  /** One-time role pick for a new Google account (profile.role_chosen === false). */
+  chooseRole: (role: string, displayName?: string) => Promise<{ error: string | null; profile: Profile | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -137,46 +143,87 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (profile?.id) await loadCounts(profile.id);
   }, [profile, loadCounts]);
 
+  /** The profile row is written by a database trigger on sign-up; give it a few short tries. */
+  const loadProfileWithRetry = useCallback(async (uid: string): Promise<Profile | null> => {
+    for (let i = 0; i < 6; i++) {
+      const p = await loadProfile(uid);
+      if (p || activeUid.current !== uid) return p;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return null;
+  }, [loadProfile]);
+
   const signUp = useCallback(
     async (email: string, password: string, displayName: string, creatorType: string) => {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: { display_name: displayName, creator_type: creatorType },
+          data: { display_name: displayName.trim(), creator_type: creatorType },
+          emailRedirectTo: `${window.location.origin}/signin`,
         },
       });
-      if (error) return { error: error.message, profile: null };
-      if (data.user) {
-        // Profile is auto-created by the database trigger.
-        // Give it a moment then try to load it.
-        await new Promise((r) => setTimeout(r, 500));
-        activeUid.current = data.user.id;
-        const p = await loadProfile(data.user.id);
-        return { error: null, profile: p };
+      if (error) return { error: friendlyAuthError(error.message), profile: null, needsConfirmation: false };
+      // With email confirmation on, Supabase answers an already-registered
+      // email with a fake user that has no identities instead of an error.
+      if (data.user && (data.user.identities?.length ?? 0) === 0) {
+        return { error: friendlyAuthError('User already registered'), profile: null, needsConfirmation: false };
       }
-      return { error: null, profile: null };
+      if (!data.session) return { error: null, profile: null, needsConfirmation: true };
+      if (data.user) {
+        activeUid.current = data.user.id;
+        const p = await loadProfileWithRetry(data.user.id);
+        if (!p) {
+          return { error: 'Your account was created, but your profile didn’t load. Refresh the page to continue.', profile: null, needsConfirmation: false };
+        }
+        return { error: null, profile: p, needsConfirmation: false };
+      }
+      return { error: null, profile: null, needsConfirmation: false };
     },
-    [loadProfile],
+    [loadProfileWithRetry],
   );
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message, profile: null };
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { error: friendlyAuthError(error.message), profile: null };
     if (data.user) {
       activeUid.current = data.user.id;
-      const p = await loadProfile(data.user.id);
+      const p = await loadProfileWithRetry(data.user.id);
+      if (!p) return { error: 'You’re signed in, but your profile didn’t load. Refresh the page and try again.', profile: null };
       return { error: null, profile: p };
     }
-    return { error: null, profile: null };
-  }, [loadProfile]);
+    return { error: 'Sign-in didn’t complete. Try again.', profile: null };
+  }, [loadProfileWithRetry]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (next?: string | null) => {
+    // Come back to /signin: it forwards signed-in users to `next`, their
+    // dashboard, or the role picker for a brand-new Google account.
+    const back = new URL('/signin', window.location.origin);
+    if (next) back.searchParams.set('next', next);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: back.toString() },
     });
-    return { error: error?.message ?? null };
+    return { error: error ? friendlyAuthError(error.message) : null };
+  }, []);
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/signin` },
+    });
+    return { error: error ? friendlyAuthError(error.message) : null };
+  }, []);
+
+  const chooseRole = useCallback(async (role: string, displayName?: string) => {
+    try {
+      const p = await chooseInitialRole(role, displayName);
+      setProfile(p);
+      return { error: null, profile: p };
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : 'Something went wrong', profile: null };
+    }
   }, []);
 
   const resetPasswordForEmail = useCallback(async (email: string) => {
@@ -219,7 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, user, profile, loading, authEvent, unreadMessages, pendingReviews, pendingInvites, unreadNotifications, signUp, signIn, signInWithGoogle, resetPasswordForEmail, updatePassword, signOut, refreshProfile, refreshCounts }}
+      value={{ session, user, profile, loading, authEvent, unreadMessages, pendingReviews, pendingInvites, unreadNotifications, signUp, signIn, signInWithGoogle, resendConfirmation, chooseRole, resetPasswordForEmail, updatePassword, signOut, refreshProfile, refreshCounts }}
     >
       {children}
     </AuthContext.Provider>

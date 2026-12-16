@@ -56,7 +56,7 @@ const sets: StorySet[] = [
       { title: 'Open doors to industry', desc: 'Partner companies can see your students’ verified records and reach out to them for internships and jobs.' },
       { title: 'Show the outcomes', desc: 'Get a cohort report with verified work, ratings and offers, useful for accreditation, partner meetings and showing what your course delivers.' },
     ],
-    cta: { primary: { label: 'Partner with WebLoop', to: '/join' }, secondary: { label: 'Publish a capstone', to: '/publish' } },
+    cta: { primary: { label: 'Partner with WebLoop', to: '/join?role=university' }, secondary: { label: 'Publish a capstone', to: '/publish' } },
   },
 ];
 

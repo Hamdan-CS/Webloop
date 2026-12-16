@@ -7,7 +7,7 @@ import { TabsProvider } from '@/components/app/tabs/TabsProvider';
 import { AppShell } from '@/components/app/AppShell';
 import { isSiteView, onSiteViewChange, setSiteView as storeSiteView } from '@/components/app/siteView';
 
-const AUTH_PATHS = new Set(['/signin', '/join', '/forgot-password', '/reset-password']);
+const AUTH_PATHS = new Set(['/signin', '/join', '/forgot-password', '/reset-password', '/choose-role']);
 
 /* Personal pages only exist inside the app — never render them in the website frame. */
 const APP_ONLY_PREFIXES = ['/feed', '/my-', '/settings', '/dashboard', '/publish', '/admin', '/build-profile', '/messages'];

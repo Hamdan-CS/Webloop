@@ -54,6 +54,8 @@ export function ForgotPasswordPage() {
                   <Mail />
                   <input
                     id="forgot-email"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

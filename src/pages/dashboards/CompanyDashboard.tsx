@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { OrgApprovalCard } from '@/components/auth/OrgApprovalCard';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import {
@@ -155,6 +156,7 @@ export function CompanyDashboard() {
           <Link to="/publish" className="w-btn-d"><Plus size={16} /> Post a project</Link>
         </>}
       />
+      <OrgApprovalCard />
         <div className="pf-tabs cw-tabs w-cw-gtabs" role="tablist">
           {([
             ['overview', 'Overview', null],
