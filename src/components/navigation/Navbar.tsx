@@ -60,8 +60,8 @@ export function Navbar() {
     'User';
   const onHome = location.pathname === '/';
   const items: Item[] = onHome ? HOME_SECTIONS : user ? AUTHED_PAGES : GUEST_PAGES;
-  // Feed is shown to guests only (signed-in users reach it in Lab) and sends them to sign in
-  const feedTo = '/signin';
+  // Feed is shown to guests only (signed-in users reach it in Lab); guests read it read-only
+  const feedTo = '/feed';
 
   useEffect(() => { setOpen(false); }, [location.pathname]);
 
