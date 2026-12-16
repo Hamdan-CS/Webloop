@@ -27,7 +27,8 @@ export function HomeCompanies() {
     io.observe(el);
     return () => io.disconnect();
   }, [near]);
-  const cityFallback = <div style={{ height: '40vh', display: 'grid', placeItems: 'center' }}><LoopLoader size={24} /></div>;
+  // reserve roughly the city's own height (.co-scene) so the page barely moves when it loads
+  const cityFallback = <div style={{ height: 'clamp(400px, 40vw, 620px)', display: 'grid', placeItems: 'center' }}><LoopLoader size={24} /></div>;
 
   return (
     <section className="gh-co" id="companies" data-webi-spot="r">

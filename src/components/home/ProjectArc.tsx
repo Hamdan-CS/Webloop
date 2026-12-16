@@ -37,6 +37,7 @@ function toTile(p: Project, i: number): Tile {
 export function ProjectArc({ reduced }: { reduced: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const arcRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [shown, setShown] = useState(0);
   const [swap, setSwap] = useState(0);
@@ -110,6 +111,16 @@ export function ProjectArc({ reduced }: { reduced: boolean }) {
     });
   });
 
+  // when the focal project changes, nudge the info card in place. It is not
+  // re-mounted: re-mounting reloaded its picture and re-rasterised the blurred
+  // card on every change, which flashed while scrolling through the arc.
+  useEffect(() => {
+    const el = infoRef.current;
+    if (!el || swap < 2 || reduced) return;
+    const a = el.animate([{ opacity: 0.55, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    return () => a.cancel();
+  }, [swap, reduced]);
+
   const info = tiles[shown] ?? tiles[0];
   return (
     <section ref={ref} className="gh-arc-sec" id="explore" data-webi-spot="l">
@@ -117,13 +128,13 @@ export function ProjectArc({ reduced }: { reduced: boolean }) {
       <div ref={arcRef} className="gh-arc">
         {tiles.map((t, i) => (
           <button key={i} type="button" className="gh-at" data-i={i} aria-label={t.title}>
-            <span className="gh-at-fr" style={{ ['--fr' as string]: FRAMES[i % FRAMES.length] }}><img alt="" src={t.img} decoding="async" loading="lazy" /></span>
+            <span className="gh-at-fr" style={{ ['--fr' as string]: FRAMES[i % FRAMES.length] }}><img alt="" src={t.img} decoding="async" /></span>
           </button>
         ))}
       </div>
       {info && (
-        <div key={swap} className={`gh-arc-info${swap > 1 ? ' gh-swap' : ''}`}>
-          <img alt="" src={info.img} />
+        <div ref={infoRef} className="gh-arc-info">
+          <img alt="" src={info.img} decoding="sync" />
           <div className="gh-t"><b>{info.title}</b><small>{info.line}</small><div className="gh-tags">{info.tags.map((t) => <span key={t}>{t}</span>)}</div></div>
           <Link className="gh-go" to={info.href}>Open project →</Link>
         </div>

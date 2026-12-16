@@ -3,6 +3,7 @@ import { pauseCssLoopsOffscreen } from '@/components/home/offscreen';
 import { useLocation } from 'react-router-dom';
 import { useReducedMotion } from '@/design-system/motion/useReducedMotion';
 import { useLenis } from '@/design-system/motion/lenisContext';
+import { ScrollTrigger } from '@/design-system/animations/gsap.config';
 import { IntroCurtain, INTRO_KEY } from '@/components/home/IntroCurtain';
 import { HeroGenie } from '@/components/home/HeroGenie';
 import { StoryScene } from '@/components/home/StoryScene';
@@ -45,6 +46,23 @@ export function HomePage() {
     if (!root || reduced) return;
     return pauseCssLoopsOffscreen(root, '.gh-marq-t, .gh-tst-row, .gh-xc-obj .gh-mv, #gh-orb .gh-spark');
   }, [reduced, ready]);
+
+  // The pinned scenes measure their scroll positions once. When the page
+  // changes height later (the 3D city loading, an FAQ answer opening), every
+  // pin below would start in the wrong place and jump. Re-measure then.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    let last = root.offsetHeight, timer = 0;
+    const ro = new ResizeObserver(() => {
+      const h = root.offsetHeight;
+      if (Math.abs(h - last) < 2) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { ScrollTrigger.refresh(); last = root.offsetHeight; }, 150);
+    });
+    ro.observe(root);
+    return () => { ro.disconnect(); window.clearTimeout(timer); };
+  }, []);
 
   // arriving from another page via /#section: scroll there once laid out
   useEffect(() => {
