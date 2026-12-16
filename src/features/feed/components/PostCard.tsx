@@ -259,7 +259,7 @@ export function PostCard({
           onClick={toggleLike}
           ariaLabel={post.viewer_liked ? 'Unlike' : 'Like'}
         />
-        <ActionButton icon={<MessageCircle />} label={comments} onClick={() => setCommentsOpen((v) => !v)} ariaLabel="Comments" />
+        <ActionButton icon={<MessageCircle />} label={comments} onClick={() => { if (!requireAuth()) setCommentsOpen((v) => !v); }} ariaLabel="Comments" />
         <ActionButton
           icon={<Bookmark fill={post.viewer_bookmarked ? 'currentColor' : 'none'} />}
           label=""
