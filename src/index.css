@@ -2399,3 +2399,8 @@ button.feed-dot { padding: 0; border: 0; cursor: pointer; }
 
 /* guest feed: sidebar panels and the guest bar use the feed's own card colours */
 .wl-gside { background: var(--feed-card); border: 1px solid var(--feed-line); color: var(--feed-ink); }
+
+/* feed pictures are square slides: keep them square, but never taller than
+   ~55% of the screen, so a whole post (header, picture, actions) fits on
+   laptops; on phones the width is the limit, so they stay full width */
+.fp-pic-box { aspect-ratio: 1 / 1; width: min(100%, 55vh); width: min(100%, 55dvh); }

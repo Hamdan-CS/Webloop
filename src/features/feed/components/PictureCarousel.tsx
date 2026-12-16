@@ -102,8 +102,7 @@ export function PictureCarousel({ images, liked, onDoubleTapLike }: PictureCarou
   return (
     <div>
       <div
-        className="relative overflow-hidden rounded-xl bg-ink-900"
-        style={{ aspectRatio: '1 / 1' }}
+        className="fp-pic-box relative mx-auto overflow-hidden rounded-xl bg-ink-900"
         onPointerUp={onPointerUp}
       >
         <div
