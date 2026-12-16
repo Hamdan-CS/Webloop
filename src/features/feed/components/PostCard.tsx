@@ -134,8 +134,8 @@ export function PostCard({
     await setBookmark(post.id, viewerProfileId, next);
   }
 
+  // guests can play guides too; only signed-in views are counted
   async function playGuide() {
-    if (requireAuth()) return;
     onPlayGuide(post.id);
     if (viewerProfileId) {
       onChange(post.id, { view_count: views + 1 });
