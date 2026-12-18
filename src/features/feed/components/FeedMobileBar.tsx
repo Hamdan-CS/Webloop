@@ -49,7 +49,7 @@ export function FeedMobileBar({ filters, onChange, onEditTopics }: FeedMobileBar
               key={t.value}
               type="button"
               onClick={() => onChange({ ...filters, postType: t.value })}
-              className={cn('chip shrink-0 transition-colors', filters.postType === t.value && 'border-accent-400/50 bg-accent-500/15 text-accent-200')}
+              className={cn('chip shrink-0 transition-colors', filters.postType === t.value && 'chip-on')}
             >
               {t.label}
             </button>

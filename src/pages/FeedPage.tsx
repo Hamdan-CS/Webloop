@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WAvatar, WPageHeader } from '@/components/app/ui';
 import { projectDot, useWorkspaceMaybe } from '@/components/app/workspaceContext';
@@ -92,6 +92,19 @@ export function FeedPage() {
   useEffect(() => {
     if (user) localStorage.setItem(LAST_FEED_VISIT_KEY, new Date().toISOString());
   }, [user]);
+
+  // On narrow screens the filters sit below the posts, so changing one would
+  // update a list that's out of view. Bring the results into view then.
+  const postsColRef = useRef<HTMLDivElement>(null);
+  const sideColRef = useRef<HTMLDivElement>(null);
+  const firstFilters = useRef(true);
+  useEffect(() => {
+    if (firstFilters.current) { firstFilters.current = false; return; }
+    const postsCol = postsColRef.current, side = sideColRef.current;
+    if (!postsCol || !side) return;
+    const stacked = side.getBoundingClientRect().top > postsCol.getBoundingClientRect().top + 40;
+    if (stacked) postsCol.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [filters]);
 
   const [trending, setTrending] = useState<Project[] | null>(null);
   useEffect(() => {
@@ -187,7 +200,7 @@ export function FeedPage() {
       <div className="container-page py-6">
         <WPageHeader title="Feed" subtitle="What people are building across WebLoop right now." />
         <div className="w-grid2 w-feedg">
-          <div className="w-col">
+          <div className="w-col" ref={postsColRef}>
             <div className="w-filters">
               {FEED_TYPES.map((t) => (
                 <button key={t.value} type="button" className={cn('w-chip', filters.postType === t.value && 'on')} aria-pressed={filters.postType === t.value} onClick={() => setFilters((f) => ({ ...f, postType: t.value }))}>
@@ -212,7 +225,7 @@ export function FeedPage() {
             </div>
             {postList}
           </div>
-          <div className="w-col w-side-col">
+          <div className="w-col w-side-col" ref={sideColRef}>
             <section className="w-box">
               <div className="w-box-h"><b>Trending projects</b><small>Most active</small></div>
               <div className="w-inner w-trend">

@@ -92,7 +92,7 @@ export function FeedSidebar({ filters, onChange, onEditTopics, canSort }: FeedSi
               key={t.value}
               type="button"
               onClick={() => onChange({ ...filters, postType: t.value })}
-              className={cn('chip transition-colors', filters.postType === t.value && 'border-accent-400/50 bg-accent-500/15 text-accent-200')}
+              className={cn('chip transition-colors', filters.postType === t.value && 'chip-on')}
             >
               {t.label}
             </button>
@@ -113,7 +113,7 @@ export function FeedSidebar({ filters, onChange, onEditTopics, canSort }: FeedSi
                 key={tag}
                 type="button"
                 onClick={() => toggleTag(tag)}
-                className={cn('chip transition-colors', filters.tags.includes(tag) && 'border-accent-400/50 bg-accent-500/15 text-accent-200')}
+                className={cn('chip transition-colors', filters.tags.includes(tag) && 'chip-on')}
               >
                 {tag}
               </button>
