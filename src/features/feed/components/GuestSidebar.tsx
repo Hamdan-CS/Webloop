@@ -39,7 +39,7 @@ export function GuestSidebar({ posts, activeTag, onTag }: GuestSidebarProps) {
 
   return (
     <aside className="hidden lg:block">
-      <div className="sticky top-24 flex flex-col gap-4">
+      <div className="sticky top-24 flex max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto overscroll-contain pb-2" data-lenis-prevent>
         <section className="wl-gside rounded-2xl p-5">
           <h2 className="heading text-base">Join the conversation</h2>
           <p className="mt-1 text-sm text-slate-500">A free account lets you take part, not just read.</p>

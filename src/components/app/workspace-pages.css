@@ -170,7 +170,9 @@
 .w-pc-row .w-av { flex: none; }
 .w-comp-fake { flex: 1; min-width: 0; min-height: 64px; border: 0; background: transparent; text-align: left; align-self: stretch; padding: 4px 2px; font: 400 17px/1.5 var(--font-sans); color: #a3a8b0; cursor: text; }
 .w-composer .w-chip { cursor: pointer; }
-.w-side-col { position: sticky; top: 0; }
+/* the right column stays in view and scrolls on its own, so search and
+   topics are reachable without scrolling through the whole feed */
+.w-side-col { position: sticky; top: 0; align-self: start; max-height: calc(100dvh - 60px - 36px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #d6dae0 transparent; }
 .w-trend { display: grid; gap: 14px; padding: 14px 16px; }
 .w-tr { display: flex; gap: 12px; align-items: center; color: var(--ink); min-width: 0; }
 .w-tr img, .w-tr-art { width: 52px; height: 38px; border-radius: 9px; object-fit: cover; flex: none; }
@@ -185,7 +187,7 @@
 .w-feed-side .surface { background: transparent; box-shadow: none; padding: 0; }
 @media (max-width: 900px) {
   .w-feedg { grid-template-columns: minmax(0, 1fr); }
-  .w-side-col { position: static; }
+  .w-side-col { position: static; max-height: none; overflow: visible; }
 }
 
 /* ---- Explore / Gallery: filter chips + card grid (demo .filters/.pgrid/.pc) ---- */

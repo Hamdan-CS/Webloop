@@ -158,7 +158,7 @@ export function GroupThread({ myProfile, group, variant, onBack, headerExtra }: 
         {headerExtra}
       </div>
 
-      <div ref={scrollRef} className={cn('flex-1 overflow-y-auto space-y-3', compact ? 'px-3 py-3' : 'p-5')}>
+      <div ref={scrollRef} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-3', compact ? 'px-3 py-3' : 'p-5')}>
         {loading ? (
           <div className="flex justify-center py-8"><LoopLoader size={compact ? 18 : 20} /></div>
         ) : messages.length === 0 ? (

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Plus, Users } from 'lucide-react';
 import type { Team } from '@/types';
-import { createTeam, fetchMyTeams } from '@/services/api';
+import { createTeam, deleteTeam, fetchMyTeams } from '@/services/api';
 import { notify } from '@/utils/notify';
 import { TeamList } from './ProfileTeams';
 
@@ -13,6 +13,20 @@ export function MyTeamsSection({ profileId }: { profileId: string }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const remove = async (team: Team) => {
+    if (!window.confirm(`Delete "${team.name}" for good?\n\nMembers, invites and the team chat are removed. The team's projects stay, as your own projects. This can't be undone.`)) return;
+    setDeletingId(team.id);
+    try {
+      await deleteTeam(team.id);
+      setTeams((prev) => (prev ? prev.filter((t) => t.id !== team.id) : prev));
+      notify.success('Team deleted');
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'Could not delete the team');
+    }
+    setDeletingId(null);
+  };
 
   useEffect(() => {
     fetchMyTeams(profileId).then(setTeams).catch(() => setTeams([]));
@@ -50,7 +64,7 @@ export function MyTeamsSection({ profileId }: { profileId: string }) {
       {teams === null ? null : teams.length === 0 ? (
         <p className="text-sm text-slate-400">No teams yet. Create one here, or pick “Team project” when you publish.</p>
       ) : (
-        <TeamList teams={teams} ownerId={profileId} />
+        <TeamList teams={teams} ownerId={profileId} onDelete={remove} deletingId={deletingId} />
       )}
     </section>
   );
