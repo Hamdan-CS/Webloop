@@ -218,3 +218,12 @@ html.wl-in-app, html.wl-in-app body { overflow: hidden; height: 100%; }
 @keyframes w-sheet-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .w-sheet, .w-sheet-scrim { animation: none; } }
 @media (min-width: 861px) { .w-sheet, .w-sheet-scrim { display: none; } }
+
+/* Messages fills the workspace panel exactly: the page itself does not
+   scroll; the conversation list and the open chat each scroll on their own
+   (the chat's composer stays in view). */
+.w-ws-panel:has(.w-msgs-page) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 24px; }
+.w-ws-panel:has(.w-msgs-page) > div:has(.w-msgs-page) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.w-msgs-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+.w-msgs-page .w-msgs { flex: 1; height: auto; min-height: 0; }
+.w-msgs-list, .w-msgs-chat { overscroll-behavior: contain; }

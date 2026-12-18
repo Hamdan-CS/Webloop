@@ -23,7 +23,10 @@
   font: 15px/1.5 var(--bp-font-b);
   -webkit-font-smoothing: antialiased;
   border-radius: 32px;
+  /* clip, not hidden: keeps the rounded corners without becoming a scroll
+     box, so the sticky action bar below can stick to the screen */
   overflow: hidden;
+  overflow: clip;
   border: 0;
   min-height: 640px;
 }
@@ -250,3 +253,9 @@ html:not(.dark) .bp-btn.bp-primary { background: #181D27; border-color: transpar
 .bp-dialog p { margin-top: 9px; color: var(--bp-muted); font-size: 14px; }
 .bp-dialog .bp-btn { margin-top: 18px; }
 .bp-tick { width: 42px; height: 42px; border-radius: 50%; background: var(--bp-ok-soft); color: var(--bp-ok); display: grid; place-items: center; margin-bottom: 12px; }
+
+/* Back / Skip / Next stay pinned to the bottom of the screen while the form
+   scrolls, so they never need a scroll to reach */
+.bp-actions { position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -8px 24px -16px rgba(10, 13, 18, .25); }
+/* phones: sit just above the sticky Edit / Preview tabs */
+@media (max-width: 959px) { .bp-actions { bottom: var(--bp-tabs-h, 61px); } }
