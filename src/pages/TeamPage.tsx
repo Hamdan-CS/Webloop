@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, LogOut, Pencil, UserMinus, UserPlus, Users, X, Check } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Loader2, LogOut, Pencil, Trash2, UserMinus, UserPlus, Users, X, Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Profile } from '@/types';
 import {
-  fetchTeamBySlug, inviteToTeam, leaveTeam, removeTeamMember, respondTeamInvite, updateTeam,
+  deleteTeam, fetchTeamBySlug, inviteToTeam, leaveTeam, removeTeamMember, respondTeamInvite, updateTeam,
   type TeamPageData,
 } from '@/services/api';
 import { Avatar } from '@/components/shared/ui/Avatar';
@@ -18,6 +18,7 @@ import { notify } from '@/utils/notify';
 export function TeamPage() {
   const { slug } = useParams<{ slug: string }>();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const [data, setData] = useState<TeamPageData | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
@@ -63,6 +64,19 @@ export function TeamPage() {
     await updateTeam(team.id, { name: draft.name.trim(), bio: draft.bio.trim() || null, logo_url: draft.logo_url.trim() || null });
     setEditing(false);
   }, 'Team updated');
+
+  const removeTeam = async () => {
+    if (!window.confirm(`Delete "${team.name}" for good?\n\nMembers, invites and the team chat are removed. The team's projects stay, as your own projects. This can't be undone.`)) return;
+    setBusy('delete');
+    try {
+      await deleteTeam(team.id);
+      notify.success('Team deleted');
+      navigate('/my-projects', { replace: true });
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'Could not delete the team');
+      setBusy(null);
+    }
+  };
 
   const sendInvites = () => run('invite', async () => {
     for (const p of picked) await inviteToTeam(team.id, p.id);
@@ -116,6 +130,11 @@ export function TeamPage() {
               <button type="button" className="btn btn-ghost btn-sm" disabled={busy === 'leave'}
                 onClick={() => { if (window.confirm(isOwner ? 'Leave the team? Ownership passes to the longest-standing member.' : 'Leave this team?')) void run('leave', () => leaveTeam(team.id), 'You left the team'); }}>
                 <LogOut size={13} /> Leave team
+              </button>
+            )}
+            {isOwner && (
+              <button type="button" className="btn btn-ghost btn-sm text-red-500 hover:text-red-600" disabled={busy === 'delete'} onClick={removeTeam}>
+                {busy === 'delete' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Delete team
               </button>
             )}
             {myInvite && (

@@ -1336,6 +1336,13 @@ export async function leaveTeam(teamId: string): Promise<void> {
   if (error) throw teamError(error);
 }
 
+/** Owner only: deletes the team for good (members, invites and team chat go
+ * with it; its projects stay and become personal). Migration 035. */
+export async function deleteTeam(teamId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_team', { p_team_id: teamId });
+  if (error) throw teamError(error);
+}
+
 export async function updateTeam(teamId: string, patch: { name?: string; bio?: string | null; logo_url?: string | null }): Promise<void> {
   const { error } = await supabase.from('teams').update(patch).eq('id', teamId);
   if (error) throw teamError(error);
