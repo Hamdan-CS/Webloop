@@ -2404,3 +2404,7 @@ button.feed-dot { padding: 0; border: 0; cursor: pointer; }
    ~55% of the screen, so a whole post (header, picture, actions) fits on
    laptops; on phones the width is the limit, so they stay full width */
 .fp-pic-box { aspect-ratio: 1 / 1; width: min(100%, 55vh); width: min(100%, 55dvh); }
+
+/* feed filters: a selected chip has to be obvious (the old accent-on-accent
+   tint was nearly invisible in the light theme) */
+.chip.chip-on, .chip.chip-on:hover { background: var(--feed-teal, #0e7490); border-color: var(--feed-teal, #0e7490); color: #fff !important; }
