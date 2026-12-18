@@ -307,3 +307,8 @@
   .w-ws-panel .dpane { animation: none; }
 }
 
+
+/* Feed: scrolling stays, the scrollbars are hidden (the panel, the sticky
+   right column and the filter row) */
+.w-ws-panel:has(.w-feedg), .w-side-col { scrollbar-width: none; -ms-overflow-style: none; }
+.w-ws-panel:has(.w-feedg)::-webkit-scrollbar, .w-side-col::-webkit-scrollbar { display: none; width: 0; height: 0; }
